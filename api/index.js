@@ -1,153 +1,166 @@
-const fetch = require('node-fetch');
+const express = require('express');
+const axios = require('axios');
+const crypto = require('crypto'); // Random name generate karne ke liye built-in module
+const app = express();
 
-module.exports = async (req, res) => {
-  const allowedOrigin = 'https://ftgm-universaldownloader.vercel.app';
-  
-  // Extract request headers for domain validation
-  const origin = req.headers['origin'] || '';
-  const referer = req.headers['referer'] || '';
+app.use(express.json());
 
-  const cleanOrigin = origin.replace(/\/$/, '');
-  const cleanReferer = referer.replace(/\/$/, '');
-
-  const isAllowedOrigin = cleanOrigin === allowedOrigin;
-  const isAllowedReferer = cleanReferer === allowedOrigin || cleanReferer.startsWith(`${allowedOrigin}/`);
-
-  // Allow local testing or direct requests
-  const isLocal = !origin && !referer;
-
-  if (!isAllowedOrigin && !isAllowedReferer && !isLocal) {
-    res.setHeader('Content-Type', 'application/json');
-    return res.status(403).send(
-      JSON.stringify({
-        status: "error",
-        message: "ACCESS DENIED",
-        notice: "CONTACT TO BUY API : 03104882921 FTGM HACKS OFFICIAL"
-      }, null, 2)
-    );
-  }
-
-  // Set CORS Headers
-  res.setHeader('Access-Control-Allow-Origin', '*');
-  res.setHeader('Access-Control-Allow-Methods', 'GET, OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
-
-  if (req.method === 'OPTIONS') {
-    return res.status(200).end();
-  }
-
-  // --- FEATURE 2: PROXY FILE DOWNLOADER WITH SIZE & CUSTOM NAME ---
-  const { dl, filename, ext } = req.query;
-
-  if (dl) {
-    try {
-      const fileResponse = await fetch(dl);
-      if (!fileResponse.ok) {
-        return res.status(fileResponse.status).send('Failed to fetch media file');
-      }
-
-      // Headers Forwarding
-      const contentType = fileResponse.headers.get('content-type') || 'application/octet-stream';
-      const contentLength = fileResponse.headers.get('content-length');
-
-      // Filename Cleaning & Prefixing with savebyftgm_
-      let cleanTitle = (filename || 'video').trim().replace(/[^a-zA-Z0-9]/g, '_').replace(/_+/g, '_');
-      cleanTitle = cleanTitle.replace(/^_+|_+$/g, ''); // Remove leading/trailing underscores
-      
-      if (!cleanTitle) cleanTitle = 'video';
-
-      const finalFilename = `savebyftgm_${cleanTitle}`;
-      const fileExtension = ext || 'mp4';
-
-      res.setHeader('Content-Type', contentType);
-      res.setHeader('Content-Disposition', `attachment; filename="${finalFilename}.${fileExtension}"`);
-      
-      // Pass Content-Length header so Download Managers show the REAL file size!
-      if (contentLength) {
-        res.setHeader('Content-Length', contentLength);
-      }
-
-      // Stream media file to client
-      fileResponse.body.pipe(res);
-      return;
-    } catch (err) {
-      return res.status(500).send('Error streaming media file: ' + err.message);
+// CORS Setup
+app.use((req, res, next) => {
+    res.setHeader('Access-Control-Allow-Origin', '*');
+    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+    if (req.method === 'OPTIONS') {
+        return res.sendStatus(200);
     }
-  }
+    next();
+});
 
-  // --- FEATURE 1: METADATA FETCHING ---
-  const { url } = req.query;
+// 100+ Supported Websites List
+const SUPPORTED_PLATFORMS = [
+    "YouTube (Videos & Shorts)", "TikTok (No Watermark)", "Instagram (Reels, Stories, Posts)", "Facebook (Videos & Watch)", 
+    "Twitter (X Videos)", "Snapchat Spotlight", "Pinterest (Video Pins)", "Reddit (With Audio)", "LinkedIn Videos", 
+    "Vimeo", "Twitch (Clips & VODs)", "DailyMotion", "SoundCloud", "Bandcamp", "Spotify (Podcasts)", "Tumblr Video", 
+    "Imgur Video", "Flickr Video", "Bilibili", "Douyin", "Kuaishou", "CapCut Templates", "Likee", "ShareChat", 
+    "Moj Video", "Josh App", "Chingari", "Roposo", "Mitron", "MX TakaTak", "Voot", "Hotstar", "Zee5", 
+    "SonyLIV", "JioCinema", "AltBalaji", "ErosNow", "Ullu", "Kumu", "Triller", "Dubsmash", "Byte", 
+    "Firework", "Funimate", "Chico", "Zili", "Lasso", "BoloIndya", "Rizzle", "Glance", "Rumbler", 
+    "BitChute", "Odysee", "Brighteon", "Utreon", "Gab TV", "NewTube", "Rumble", "Veoh", "Metacafe", 
+    "Break", "FunnyOrDie", "LiveLeak", "WorldStarHipHop", "9GAG Video", "CollegeHumor", "Dailymotion", 
+    "Crackle", "PopcornFlix", "Tubi TV", "Pluto TV", "IMDb Trailers", "TED Talks", "Khan Academy Videos", 
+    "Coursera Videos", "Udemy Previews", "Twitch VODs", "Kick Clips", "Trovo Live", "Mildom", "OpenSea Media", 
+    "Rarible Preview", "LooksRare Media", "Mintable Video", "SuperRare Animation", "Foundation Video", 
+    "Audiomack", "Mixcloud", "Hearthis.at", "Freesound", "ReverbNation", "Spreaker", "Podbean", "Anchor.fm", 
+    "Buzzsprout", "Blubrry", "Libsyn", "SoundClick", "DatPiff", "Livemixtapes", "MixTapeFactory", "MyMixtapez"
+];
 
-  if (!url) {
-    res.setHeader('Content-Type', 'application/json');
-    return res.status(400).send(
-      JSON.stringify({
-        status: "error",
-        message: "Missing required 'url' or 'dl' parameter"
-      }, null, 2)
-    );
-  }
+// User Credits Configuration
+const CREDITS = {
+    developer: "FTGM HACKS (Faisal Ali)",
+    youtube: "https://youtube.com/@ftgmtech",
+    whatsapp_channel: "https://whatsapp.com/channel/0029VbAzazM2kNFp4p1qIZ2P",
+    telegram: "https://t.me/FTGMHACKS",
+    contact: "https://wa.me/+923104882921?text=Hi"
+};
 
-  try {
-    const targetUrl = `https://multidownapi.vercel.app/?url=${encodeURIComponent(url)}`;
-    const response = await fetch(targetUrl);
+// 1. /support Endpoint
+app.get('/support', (req, res) => {
+    return res.status(200).json({
+        status: "success",
+        credits: CREDITS,
+        total_supported: SUPPORTED_PLATFORMS.length,
+        supported_websites: SUPPORTED_PLATFORMS
+    });
+});
+
+// 2. Main Fetch & Mix Endpoint
+app.get('/', async (req, res) => {
+    const videoUrl = req.query.url;
     
-    if (!response.ok) {
-      res.setHeader('Content-Type', 'application/json');
-      return res.status(response.status).send(
-        JSON.stringify({
-          status: "error",
-          message: "Failed to fetch data from upstream API"
-        }, null, 2)
-      );
+    if (!videoUrl) {
+        return res.status(400).json({ 
+            error: "Please provide a 'url' parameter. Example: /?url=VIDEO_URL" 
+        });
     }
 
-    const data = await response.json();
-
-    const host = req.headers.host || 'ftgm-universaldownloader.vercel.app';
-    const protocol = req.headers['x-forwarded-proto'] || 'https';
-    const baseUrl = `${protocol}://${host}/api`;
-
-    let formats = [];
-    if (data.video_info && Array.isArray(data.video_info.available_formats)) {
-      formats = data.video_info.available_formats.map(fmt => {
-        const videoTitle = data.video_info.title || 'video';
-        const proxiedDownloadUrl = `${baseUrl}?dl=${encodeURIComponent(fmt.download_url)}&filename=${encodeURIComponent(videoTitle)}&ext=${fmt.extension || 'mp4'}`;
-        
-        return {
-          quality: fmt.quality,
-          type: fmt.type,
-          extension: fmt.extension,
-          download_url: proxiedDownloadUrl
-        };
-      });
-    }
-
-    const transformedData = {
-      status: data.status,
-      developer: "RANA FAISAL ALI",
-      website: "ftgmtools.pages.dev",
-      brand: "FTGM HACKS | FTGM TOOLS",
-      video_info: {
-        title: data.video_info?.title || '',
-        thumbnail: data.video_info?.thumbnail || '',
-        uploader: data.video_info?.uploader || '',
-        original_url: data.video_info?.original_url || '',
-        available_formats: formats
-      }
+    const fetchEndpoint = "https://savemedia.site/api/fetch.php";
+    const headers = {
+        'content-type': 'application/json',
+        'user-agent': 'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/127.0.0.0 Mobile Safari/537.36'
     };
 
-    res.setHeader('Content-Type', 'application/json');
-    return res.status(200).send(JSON.stringify(transformedData, null, 2));
+    try {
+        const fetchRes = await axios.post(fetchEndpoint, { url: videoUrl }, { headers, timeout: 10000 });
+        const metaData = fetchRes.data;
 
-  } catch (error) {
-    res.setHeader('Content-Type', 'application/json');
-    return res.status(500).send(
-      JSON.stringify({
-        status: "error",
-        message: "Internal Server Error",
-        error: error.message
-      }, null, 2)
-    );
-  }
-};
+        const protocol = req.headers['x-forwarded-proto'] || 'http';
+        const baseUrl = `${protocol}://${req.get('host')}`;
+
+        let cleanFormats = [];
+        if (metaData.formats && Array.isArray(metaData.formats)) {
+            cleanFormats = metaData.formats.map(f => {
+                const formatParam = f.format_id === 'best' ? 'best' : f.format_id;
+                const extParam = f.ext || 'mp4';
+                return {
+                    quality: f.quality || "Standard",
+                    type: f.type || "video",
+                    extension: extParam,
+                    download_url: `${baseUrl}/download-file?url=${encodeURIComponent(videoUrl)}&format=${formatParam}&ext=${extParam}`
+                };
+            });
+        }
+
+        const customResponse = {
+            status: "success",
+            credits: CREDITS,
+            video_info: {
+                title: metaData.title || metaData.description || "Video File",
+                thumbnail: metaData.thumbnail || metaData.cover || metaData.image || null,
+                uploader: metaData.uploader || metaData.author_name || "Unknown Uploader",
+                original_url: videoUrl,
+                available_formats: cleanFormats
+            }
+        };
+
+        return res.status(200).json(customResponse);
+
+    } catch (error) {
+        const protocol = req.headers['x-forwarded-proto'] || 'http';
+        const baseUrl = `${protocol}://${req.get('host')}`;
+        
+        return res.status(200).json({
+            status: "partial_success",
+            credits: CREDITS,
+            video_info: {
+                title: "Media File",
+                original_url: videoUrl,
+                available_formats: [
+                    {
+                        quality: "⭐ Best Quality (Auto)",
+                        type: "video",
+                        extension: "mp4",
+                        download_url: `${baseUrl}/download-file?url=${encodeURIComponent(videoUrl)}&format=best&ext=mp4`
+                    }
+                ]
+            }
+        });
+    }
+});
+
+// 3. Downloader Proxy Endpoint (Random Filename Generator)
+app.get('/download-file', async (req, res) => {
+    const targetUrl = req.query.url;
+    const format = req.query.format || 'best';
+    const ext = req.query.ext || 'mp4';
+
+    if (!targetUrl) return res.status(400).send("Missing URL parameter");
+
+    const downloadEndpoint = `https://savemedia.site/api/download.php?url=${encodeURIComponent(targetUrl)}&format=${format}&ext=${ext}`;
+
+    try {
+        const headers = {
+            'user-agent': 'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/127.0.0.0 Mobile Safari/537.36'
+        };
+
+        const responseStream = await axios({
+            method: 'get',
+            url: downloadEndpoint,
+            headers: headers,
+            responseType: 'stream'
+        });
+
+        // 🎲 Yahan par 8 characters ka ek bilkul unique random alphanumeric code generate hoga (e.g., '6i3bjh7a')
+        const randomString = crypto.randomBytes(4).toString('hex');
+        
+        const filename = `${randomString}.${ext}`;
+        
+        res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+        res.setHeader('Content-Type', responseStream.headers['content-type'] || (ext === 'mp3' ? 'audio/mpeg' : 'video/mp4'));
+        
+        responseStream.data.pipe(res);
+    } catch (err) {
+        res.status(500).send("Error streaming the file: " + err.message);
+    }
+});
+
+module.exports = app;
