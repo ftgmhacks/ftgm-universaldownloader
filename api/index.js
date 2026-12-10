@@ -34,20 +34,12 @@ const SUPPORTED_PLATFORMS = [
     "Buzzsprout", "Blubrry", "Libsyn", "SoundClick", "DatPiff", "Livemixtapes", "MixTapeFactory", "MyMixtapez"
 ];
 
-// User Credits Configuration
-const CREDITS = {
-    developer: "FTGM HACKS (Faisal Ali)",
-    youtube: "https://youtube.com/@ftgmtech",
-    whatsapp_channel: "https://whatsapp.com/channel/0029VbAzazM2kNFp4p1qIZ2P",
-    telegram: "https://t.me/FTGMHACKS",
-    contact: "https://wa.me/+923104882921?text=Hi"
-};
-
 // 1. /support Endpoint
 app.get('/support', (req, res) => {
     return res.status(200).json({
         status: "success",
-        credits: CREDITS,
+        developer: "Rana Faisal Ali | FTGM",
+        whatsapp_group: "https://whatsapp.com/channel/0029VbDQFi9KmCPUDQEwVW2W",
         total_supported: SUPPORTED_PLATFORMS.length,
         supported_websites: SUPPORTED_PLATFORMS
     });
@@ -92,7 +84,8 @@ app.get('/', async (req, res) => {
 
         const customResponse = {
             status: "success",
-            credits: CREDITS,
+            developer: "Dev Ramzan Ahsan",
+            join_group: "https://chat.whatsapp.com/FiZBn0BykHX47d1iHLOay1",
             video_info: {
                 title: metaData.title || metaData.description || "Video File",
                 thumbnail: metaData.thumbnail || metaData.cover || metaData.image || null,
@@ -110,7 +103,8 @@ app.get('/', async (req, res) => {
         
         return res.status(200).json({
             status: "partial_success",
-            credits: CREDITS,
+            Developer: "Rana Faisal Ali | FTGM",
+            join_now: "https://whatsapp.com/channel/0029VbDQFi9KmCPUDQEwVW2W",
             video_info: {
                 title: "Media File",
                 original_url: videoUrl,
@@ -164,3 +158,4 @@ app.get('/download-file', async (req, res) => {
 });
 
 module.exports = app;
+                    
